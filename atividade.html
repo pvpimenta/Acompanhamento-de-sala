@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atividade – Regra de Três</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;color:#1d3557;background:#fdfcf5;
+background-image:linear-gradient(#cfe0f5 1px,transparent 1px),linear-gradient(90deg,#cfe0f5 1px,transparent 1px);background-size:24px 24px;
+-webkit-user-select:none;user-select:none}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border:2px solid #1d3557;border-radius:14px;box-shadow:4px 4px 0 #1d3557;padding:18px;margin-bottom:18px}
+h1{font-size:23px;margin:0 0 8px}h2{font-size:19px;margin:0 0 8px}
+select,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:2px solid #1d3557;margin:6px 0;background:#fff;color:#1d3557}
+button{cursor:pointer;font-weight:700}
+.go{background:#1d3557;color:#fff}.go:disabled{opacity:.35;cursor:default}
+.op{text-align:left;font-size:17px}.op.on{background:#fff3c4;box-shadow:inset 0 0 0 2px #f4b400}
+.bar{height:12px;border:2px solid #1d3557;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:#f4b400}
+.enun{font-size:18px;line-height:1.45;margin:10px 0}
+.fig{background:#fff8dc;border:2px dashed #f4b400;border-radius:12px;padding:8px 10px;margin:12px 0}
+.rw{display:flex;align-items:center;gap:6px;margin:8px 0}.rw>i{font-style:normal;font-size:20px}
+.cl{flex:1;text-align:center;min-width:0}.em{font-size:22px;line-height:1.25;word-break:break-all}
+.bd{display:inline-block;background:#fff;border:1px solid #1d3557;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:700}
+.bd.q{background:#1d3557;color:#fff}
+.nota{font-size:64px;font-weight:800;text-align:center;line-height:1}
+.er{border-left:10px solid #c1121f}.ac{border-left:10px solid #2a9d8f}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #cfe0f5;text-align:left}
+.sm{width:auto;padding:6px 10px;font-size:13px;margin:4px 4px 4px 0}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ===== CONFIGURAÇÃO ===== */
+const SENHA='professor123'; // TROQUE esta senha da área do professor
+const COL='atividade_regra_de_tres'; // coleção do Firestore onde ficam as notas
+const TURMAS={
+"7A":["Ana Vitória","Anne Caroline","Anny Beatriz","Caio Almeida","Ellen Lavigne","Fernando Juan","Francisco Davi","Geovana Cruz","Isis Vitória","Israel Elias","Jhonatas Mouta","João Lucas","Lara Xavier","Luana Moura","Maria Clara","Maria Grazyelle","Maria Heloyse","Maria Isabelly","Maria Julia","Maria Mickaelly","Moisés Cardoso","Nadson Luís","Nicolas Ravi","Pedro Lucas","Pedro Ykaro","Phillip Denyel","Ruan Keven","Samuel Lucas","Sophia Andriele","Sophia Pereira"],
+"7B":["Alejandro","Aryane","Carlos","Clara","Eduardo","Enzo","Erick","Francisco D.","Francisco S.","Hayla","Isabelly","Isabely","João A.","João F.","João G.","Jorge","Kauan","Larissa","Laura","Lincon","Maria Glória","Maria Giovanna","Maria Hadassa","Murilo","Ricardo","Samuel","Yara"]};
+const firebaseConfig={apiKey:"AIzaSyAcUCicgWDDltYCud77lxlPwPU6YgTQIpg",authDomain:"chamada-sala-3d.firebaseapp.com",projectId:"chamada-sala-3d",storageBucket:"chamada-sala-3d.firebasestorage.app",messagingSenderId:"1017275951090",appId:"1:1017275951090:web:0814ea04cb2c3422b36d6b"};
+let db=null;try{firebase.initializeApp(firebaseConfig);db=firebase.firestore()}catch(e){console.warn('Usando localStorage',e)}
+
+/* ===== BANCO DE QUESTÕES =====
+ v: opções de valores sorteados | b: índice do valor-base | f: [tipo D/I, índice "de", índice "para"]
+ q: enunciado ({n} = valor n) | g: figura, células 'emoji|índice (x = incógnita)|unidade'
+ Cada aluno recebe 10 modelos sorteados, com números diferentes. */
+const BANCO=[
+{b:1,f:[['D',0,2]],v:[[4,6,8,10],[2,3,4,5],[12,16,20,24,30,36,40]],q:'Uma receita rende {0} bolinhos com {1} ovos. Quantos ovos são necessários para fazer {2} bolinhos?',g:[['🧁|0|bolinhos','🥚|1|ovos'],['🧁|2|bolinhos','🥚|x|ovos']]},
+{b:1,f:[['D',0,2]],v:[[40,60,80,100],[4,5,6,8],[120,150,200,240,300]],q:'Um carro percorre {0} km com {1} litros de gasolina. Quantos litros ele gasta para percorrer {2} km?',g:[['🚗|0|km','⛽|1|litros'],['🚗|2|km','⛽|x|litros']]},
+{b:1,f:[['D',0,2]],v:[[3,4,5,6],[12,15,18,20,24,30],[9,10,12,15,20,24,30]],q:'{0} cadernos custam R$ {1}. Quanto custam {2} cadernos?',g:[['📓|0|cadernos','💰|1|reais'],['📓|2|cadernos','💰|x|reais']]},
+{b:1,f:[['D',0,2]],v:[[2,3,4,5],[12,18,20,30,40],[6,8,10,12,15,20]],q:'Em {0} minutos, uma torneira despeja {1} litros de água. Quantos litros ela despeja em {2} minutos?',g:[['⏱️|0|min','🪣|1|litros'],['⏱️|2|min','🪣|x|litros']]},
+{b:1,f:[['D',0,2]],v:[[2,3,4,5],[10,15,20,25,30],[6,8,10,12,15,20]],q:'No mapa, {0} cm representam {1} km reais. Uma distância de {2} cm no mapa representa quantos km reais?',g:[['🗺️|0|cm','🛣️|1|km'],['🗺️|2|cm','🛣️|x|km']]},
+{b:1,f:[['I',0,2]],v:[[4,6,8,10,12],[6,8,10,12,15],[2,3,4,5,6,15,20]],q:'{0} pedreiros constroem um muro em {1} dias. Em quantos dias {2} pedreiros construiriam o mesmo muro?',g:[['👷|0|pedreiros','📅|1|dias'],['👷|2|pedreiros','📅|x|dias']]},
+{b:1,f:[['I',0,2]],v:[[40,60,80,90],[3,4,5,6,8],[30,40,60,80,100,120]],q:'Um ônibus a {0} km/h faz uma viagem em {1} horas. Se a velocidade fosse {2} km/h, em quantas horas ele faria a mesma viagem?',g:[['🚌|0|km/h','🕐|1|horas'],['🚌|2|km/h','🕐|x|horas']]},
+{b:1,f:[['I',0,2]],v:[[2,3,4,6],[6,8,10,12],[1,2,3,4,6,12]],q:'{0} torneiras iguais enchem um tanque em {1} horas. Em quantas horas {2} torneiras encheriam o mesmo tanque?',g:[['🚰|0|torneiras','🕐|1|horas'],['🚰|2|torneiras','🕐|x|horas']]},
+{b:1,f:[['I',0,2]],v:[[4,6,8,12],[3,4,6],[2,3,4,6,8,12,16]],q:'Uma pizza é dividida igualmente entre {0} amigos e cada um recebe {1} fatias. Se a mesma pizza fosse dividida entre {2} amigos, quantas fatias cada um receberia?',g:[['🙂|0|amigos','🍕|1|fatias'],['🙂|2|amigos','🍕|x|fatias']]},
+{b:2,f:[['I',0,3],['D',1,4]],v:[[4,6,8,10,12],[20,30,40,60],[3,4,5,6,9,10],[2,3,4,6,8,12,16,20],[10,15,20,30,40,60,80,90,120]],q:'{0} pedreiros constroem {1} m de muro em {2} dias. Em quantos dias {3} pedreiros construirão {4} m de muro?',g:[['👷|0|pedreiros','🧱|1|m de muro','📅|2|dias'],['👷|3|pedreiros','🧱|4|m de muro','📅|x|dias']]},
+{b:2,f:[['D',0,3],['D',1,4]],v:[[2,3,4,5],[2,3,4],[30,40,60,120],[4,6,8,10,12],[2,3,4,5,6,8,10]],q:'{0} máquinas iguais produzem {2} peças em {1} horas. Quantas peças {3} máquinas produzem em {4} horas?',g:[['⚙️|0|máquinas','⏰|1|horas','🔩|2|peças'],['⚙️|3|máquinas','⏰|4|horas','🔩|x|peças']]},
+{b:2,f:[['D',0,3],['D',1,4]],v:[[2,3,4,5],[2,3,4,6],[20,30,40,60],[4,6,8,10,12],[4,6,8,10,12]],q:'{0} cavalos consomem {2} kg de ração em {1} dias. Quantos kg de ração {3} cavalos consomem em {4} dias?',g:[['🐴|0|cavalos','🗓️|1|dias','🌾|2|kg'],['🐴|3|cavalos','🗓️|4|dias','🌾|x|kg']]},
+{b:2,f:[['I',0,3],['I',1,4]],v:[[4,6,8,10],[4,6,8],[6,8,10,12,15],[2,3,4,6,12,16],[2,3,4,6,12]],q:'Em uma fábrica, {0} operários, trabalhando {1} horas por dia, terminam um serviço em {2} dias. Em quantos dias {3} operários, trabalhando {4} horas por dia, terminam o mesmo serviço?',g:[['👷|0|operários','⏰|1|h por dia','📅|2|dias'],['👷|3|operários','⏰|4|h por dia','📅|x|dias']]},
+{b:2,f:[['I',0,3],['D',1,4]],v:[[2,3,4,6],[60,90,120,180],[3,4,5,6,8],[4,6,8,9,12],[120,180,240,360]],q:'Para encher {1} garrafas de suco, {0} máquinas precisam de {2} horas. Em quantas horas {3} máquinas encherão {4} garrafas?',g:[['⚙️|0|máquinas','🧃|1|garrafas','🕐|2|horas'],['⚙️|3|máquinas','🧃|4|garrafas','🕐|x|horas']]}
+];
+
+/* ===== +26 MODELOS (total: 40). S = regra de três simples [a,b,c]; C = composta [a1,b1,c1,a2,b2] ===== */
+const S=(k,v,q,a,b)=>({b:1,f:[[k,0,2]],v,q,g:[[`${a[0]}|0|${a[1]}`,`${b[0]}|1|${b[1]}`],[`${a[0]}|2|${a[1]}`,`${b[0]}|x|${b[1]}`]]});
+const C=(f,v,q,a,b,c)=>({b:2,f,v,q,g:[[`${a[0]}|0|${a[1]}`,`${b[0]}|1|${b[1]}`,`${c[0]}|2|${c[1]}`],[`${a[0]}|3|${a[1]}`,`${b[0]}|4|${b[1]}`,`${c[0]}|x|${c[1]}`]]});
+const DI=[['D',0,3],['I',1,4]],ID=[['I',0,3],['D',1,4]],DD=[['D',0,3],['D',1,4]],II=[['I',0,3],['I',1,4]];
+const vDD=[[2,3,4,5],[2,3,4,6],[20,30,40,60],[4,6,8,10],[4,6,8,9,12]],vID=[[4,6,8,12],[100,150,200,300],[6,8,9,10,12],[2,3,4,6,8,16],[50,100,150,200,300,400,600]];
+BANCO.push(
+S('D',[[10,20,30,40],[14,21,28,42],[15,25,35,45,50,60]],'Uma mola alonga {1} cm quando recebe um peso de {0} kg. De quantos cm ela alongará ao receber um peso de {2} kg?',['⚖️','kg'],['🌀','cm']),
+S('D',[[2,3,4,5],[12,18,24,30],[6,8,10,12,15]],'{0} litros de tinta pintam {1} m² de parede. Quantos m² são pintados com {2} litros?',['🪣','litros'],['🏠','m²']),
+S('D',[[2,3,4,5],[12,18,20,30],[6,8,10,12,15,20]],'Para fazer {0} litros de suco são necessárias {1} laranjas. Quantas laranjas são necessárias para {2} litros?',['🧃','litros'],['🍊','laranjas']),
+S('D',[[2,3,4,5],[20,30,40,60],[6,8,10,12,15]],'Uma impressora imprime {1} páginas em {0} minutos. Quantas páginas imprime em {2} minutos?',['⏱️','min'],['🖨️','páginas']),
+S('D',[[10,15,20,30],[2,3,4,5],[40,45,60,90]],'Um atleta corre {1} km em {0} minutos, mantendo o mesmo ritmo. Quantos km ele corre em {2} minutos?',['⏱️','min'],['🏃','km']),
+S('D',[[2,3,4,5],[10,15,18,24,30],[6,8,10,12,15]],'{0} kg de maçã custam R$ {1}. Quanto custam {2} kg de maçã?',['🍎','kg'],['💰','reais']),
+S('D',[[3,4,5,6],[6,8,10,12,15],[9,12,15,20,24,30]],'Uma planta cresce {1} cm em {0} dias. Mantido o ritmo, quantos cm ela cresce em {2} dias?',['🌱','dias'],['📏','cm']),
+S('D',[[2,3,4,5],[120,180,240,300],[6,8,10,12]],'Um pedreiro assenta {1} tijolos em {0} horas. Quantos tijolos assenta em {2} horas?',['⏰','horas'],['🧱','tijolos']),
+S('D',[[2,3,4,5],[6,8,10,15,20],[8,10,12,15,20,30]],'Em uma maquete, {0} cm representam {1} m. Uma torre mede {2} cm na maquete. Qual é a altura real da torre, em metros?',['🏗️','cm'],['🗼','m']),
+S('I',[[100,120,150,200],[12,18,24,30,36],[60,80,150,200,240,300]],'Em um treino, um piloto faz um trecho em {1} segundos com velocidade média de {0} km/h. Se a velocidade média fosse {2} km/h, em quantos segundos ele faria o trecho?',['🏎️','km/h'],['⏱️','s']),
+S('I',[[10,12,15,20],[6,8,10,12,15,20],[5,6,8,24,30,40]],'Lendo {0} páginas por dia, Ana termina um livro em {1} dias. Em quantos dias ela terminaria lendo {2} páginas por dia?',['📖','pág./dia'],['📅','dias']),
+S('I',[[3,4,6,8],[6,8,10,12,15],[2,3,4,6,9,12]],'{0} costureiras fazem um pedido em {1} dias. Em quantos dias {2} costureiras fariam o mesmo pedido?',['🧵','costureiras'],['📅','dias']),
+S('I',[[2,3,4,6],[6,8,10,12],[1,2,3,4,6,12]],'{0} tratores aram um terreno em {1} horas. Em quantas horas {2} tratores aram o mesmo terreno?',['🚜','tratores'],['🕐','horas']),
+S('I',[[4,6,8,12],[6,8,9,12],[2,3,4,6,8,12,18,24]],'{0} amigos dividem igualmente um pacote e cada um recebe {1} figurinhas. Se fossem {2} amigos, quantas figurinhas cada um receberia?',['🙂','amigos'],['🃏','figurinhas']),
+S('I',[[20,30,40,60],[30,40,60,90],[10,15,20,45,50,90]],'Uma bomba que retira {0} litros por minuto esvazia uma piscina em {1} minutos. Em quantos minutos uma bomba de {2} litros por minuto esvaziaria a mesma piscina?',['🚰','L/min'],['⏱️','min']),
+S('I',[[2,3,4,6],[12,18,24,30],[1,2,3,4,6,8,9,12]],'A ração para {0} cachorros dura {1} dias. Quantos dias a mesma ração duraria para {2} cachorros?',['🐶','cães'],['📅','dias']),
+C(DI,[[100,200,300,400],[2,3,4,5,6],[2,3,4,5],[250,300,400,500,600,800],[2,3,4,5,6,8]],'Um ciclista percorre {0} km em {2} dias, pedalando {1} horas por dia. Em quantos dias percorrerá {3} km se pedalar {4} horas por dia?',['🚴','km'],['⏰','h por dia'],['📅','dias']),
+C(DD,vDD,'{0} torneiras iguais enchem {2} litros em {1} minutos. Quantos litros {3} torneiras enchem em {4} minutos?',['🚰','torneiras'],['⏱️','min'],['🪣','litros']),
+C(DD,vDD,'{0} costureiras fazem {2} camisas em {1} dias. Quantas camisas {3} costureiras fazem em {4} dias?',['🧵','costureiras'],['📅','dias'],['👕','camisas']),
+C(DD,vDD,'{0} operários produzem {2} brinquedos em {1} dias. Quantos brinquedos {3} operários produzem em {4} dias?',['👷','operários'],['📅','dias'],['🧸','brinquedos']),
+C(II,[[4,6,8,10],[4,6,8],[6,8,10,12,15],[2,3,4,6,12,16],[2,3,4,6,12]],'{0} pintores, trabalhando {1} horas por dia, pintam um prédio em {2} dias. Em quantos dias {3} pintores, trabalhando {4} horas por dia, pintariam o mesmo prédio?',['🎨','pintores'],['⏰','h por dia'],['📅','dias']),
+C(II,[[40,60,80,90],[4,6,8],[6,8,9,12],[30,40,60,80,100,120],[3,4,6,8,12]],'Um carro a {0} km/h, rodando {1} horas por dia, faz uma viagem em {2} dias. Em quantos dias faria a mesma viagem a {3} km/h, rodando {4} horas por dia?',['🚗','km/h'],['⏰','h por dia'],['📅','dias']),
+C(ID,vID,'{0} homens constroem {1} m de estrada em {2} dias. Em quantos dias {3} homens constroem {4} m de estrada?',['👷','homens'],['🛣️','m de estrada'],['📅','dias']),
+C(ID,[[2,3,4,6],[60,90,120,180],[3,4,5,6,8],[4,6,8,9,12],[120,180,240,360]],'Para encher {1} caixas, {0} funcionários precisam de {2} horas. Em quantas horas {3} funcionários encherão {4} caixas?',['🙋','funcionários'],['📦','caixas'],['🕐','horas']),
+C(DI,[[100,200,300,400],[2,3,4,5,6],[2,3,4,5],[250,300,400,500,600,800],[2,3,4,5,6,8]],'Um caminhão percorre {0} km em {2} dias, rodando {1} horas por dia. Em quantos dias percorrerá {3} km rodando {4} horas por dia?',['🚚','km'],['⏰','h por dia'],['📅','dias']),
+C(DI,[[100,150,200,300],[1,2,3,4],[4,5,6,8,10],[200,250,300,400,600],[2,3,4,5,6]],'Lendo {1} horas por dia, Beto lê {0} páginas em {2} dias. Em quantos dias ele lerá {3} páginas lendo {4} horas por dia?',['📖','páginas'],['⏰','h por dia'],['📅','dias'])
+);
+
+/* ===== MOTOR DE QUESTÕES (a semente define as 10 questões de cada aluno) ===== */
+const mul=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const calc=(t,v,ds)=>{let n=v[t.b],d=1;t.f.forEach(([,i,j],m)=>{if(ds[m]=='D'){n*=v[j];d*=v[i]}else{n*=v[i];d*=v[j]}});return[n,d]};
+const fig=(g,v)=>'<div class="fig">'+g.map(r=>'<div class="rw">'+r.map(s=>{const[e,i,u]=s.split('|'),n=i=='x'?'?':v[i];return`<div class="cl"><div class="em">${n=='?'?'❓':e.repeat(Math.min(n,6))+(n>6?'…':'')}</div><span class="bd${n=='?'?' q':''}">${n} ${u}</span></div>`}).join('<i>↔</i>')+'</div>').join('')+'</div>';
+function resol(t,v,x){
+ const L=t.f.map(([k,i,j])=>`${v[i]} → ${v[j]}: ${k=='D'?'diretamente proporcionais':'inversamente proporcionais (inverte-se a fração)'}`);
+ const F=t.f.map(([k,i,j])=>k=='D'?`(${v[j]}/${v[i]})`:`(${v[i]}/${v[j]})`);
+ return`Compare cada grandeza com a que você procura. ${L.join('; ')}. Então x = ${v[t.b]} × ${F.join(' × ')} = <b>${x}</b>.`}
+function montar(seed){
+ const r=mul(seed),ri=n=>Math.floor(r()*n),pk=a=>a[ri(a.length)];
+ const sh=a=>{a=[...a];for(let i=a.length;i>1;){const j=ri(i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+ return sh(BANCO).slice(0,10).map(t=>{
+  let v,n,d,x,c=0;
+  do{v=t.v.map(pk);[n,d]=calc(t,v,t.f.map(f=>f[0]));x=n/d}while((n%d||x<2||x>500||v[t.f[0][1]]==v[t.f[0][2]])&&++c<3000);
+  const w=[];
+  for(let m=1;m<1<<t.f.length;m++){const[a,b]=calc(t,v,t.f.map((f,i)=>m>>i&1?(f[0]=='D'?'I':'D'):f[0]));w.push(Math.round(a/b))}
+  w.push(v[t.b]+v[t.f[0][2]]-v[t.f[0][1]],x+2,x*2,x+5,x+10);
+  const ops=[...new Set(w)].filter(y=>y>0&&y!==x).slice(0,3);
+  return{q:t.q.replace(/\{(\d)\}/g,(_,i)=>`<b>${v[i]}</b>`),fig:fig(t.g,v),x,ops:sh([x,...ops]),rs:resol(t,v,x)};
+ });
+}
+
+/* ===== ARMAZENAMENTO (Firestore; localStorage se não houver Firebase) ===== */
+const K=id=>'rt_'+id;
+const ST={
+ async claim(id,d){ // cria o registro só se ainda não existir (garante acesso único)
+  if(db)return db.runTransaction(async t=>{const f=db.collection(COL).doc(id),s=await t.get(f);if(s.exists)return s.data();t.set(f,d);return null});
+  const o=localStorage.getItem(K(id));if(o)return JSON.parse(o);localStorage.setItem(K(id),JSON.stringify(d));return null},
+ async put(d){const id=d.turma+'_'+d.nome;db?await db.collection(COL).doc(id).set(d):localStorage.setItem(K(id),JSON.stringify(d))},
+ async all(){if(db)return(await db.collection(COL).get()).docs.map(x=>x.data());return Object.keys(localStorage).filter(k=>k.startsWith('rt_')).map(k=>JSON.parse(localStorage.getItem(k)))},
+ async del(id){db?await db.collection(COL).doc(id).delete():localStorage.removeItem(K(id))}};
+
+/* ===== TELAS DO ALUNO ===== */
+const $=id=>document.getElementById(id),app=$('app'),tn=t=>t.replace('7','7º ');
+let rec=null,Q=null;
+
+function login(){
+ app.innerHTML=`<div class="card"><h1>📐 Regra de três</h1><p>Atividade com 10 questões. Você só pode fazer <b>uma vez</b>, então confira sua turma e seu nome antes de começar.</p>
+ <select id="tu"><option value="">Escolha sua turma</option>${Object.keys(TURMAS).map(t=>`<option value="${t}">${tn(t)}</option>`).join('')}</select>
+ <select id="nm" disabled><option value="">Escolha seu nome</option></select>
+ <button class="go" id="bi" disabled>Começar atividade</button><div id="ms"></div></div>
+ <button class="sm" id="pr">Área do professor</button>`;
+ $('tu').onchange=()=>{const t=$('tu').value;$('nm').innerHTML='<option value="">Escolha seu nome</option>'+(TURMAS[t]||[]).map(n=>`<option>${n}</option>`).join('');$('nm').disabled=!t;$('bi').disabled=true};
+ $('nm').onchange=()=>$('bi').disabled=!$('nm').value;
+ $('bi').onclick=iniciar;
+ $('pr').onclick=()=>{if(prompt('Senha do professor:')===SENHA)painel('7A')};
+}
+async function iniciar(){
+ const turma=$('tu').value,nome=$('nm').value;
+ $('bi').disabled=true;$('bi').textContent='Verificando…';
+ const novo={turma,nome,seed:crypto.getRandomValues(new Uint32Array(1))[0],ini:Date.now(),resp:[],saidas:0,fim:null,nota:null};
+ try{rec=(await ST.claim(turma+'_'+nome,novo))||novo}
+ catch(e){console.error(e);$('ms').textContent='Sem conexão com o servidor. Tente de novo em instantes.';$('bi').disabled=false;$('bi').textContent='Começar atividade';return}
+ if(rec.fim)return jaFez();
+ Q=montar(rec.seed);quest();
+}
+function jaFez(){app.innerHTML=`<div class="card"><h1>Atividade já realizada</h1><p>${rec.nome}, você já concluiu esta atividade.</p><div class="nota">${rec.nota}/10</div><p>Se houve algum problema, fale com o professor.</p></div>`}
+function quest(){
+ const i=rec.resp.length;if(i>=10)return fim();
+ const q=Q[i];let sel=null;
+ app.innerHTML=`<div class="card"><div class="bar"><i style="width:${i*10}%"></i></div><p>Questão <b>${i+1}</b> de 10</p>
+ <div class="enun">${q.q}</div>${q.fig}
+ ${q.ops.map((o,k)=>`<button class="op" data-v="${o}">${'ABCD'[k]}) ${o}</button>`).join('')}
+ <button class="go" id="nx" disabled>${i==9?'Finalizar':'Próxima'}</button></div>`;
+ const ops=app.querySelectorAll('.op');
+ ops.forEach(b=>b.onclick=()=>{ops.forEach(x=>x.classList.remove('on'));b.classList.add('on');sel=+b.dataset.v;$('nx').disabled=false});
+ $('nx').onclick=async()=>{$('nx').disabled=true;rec.resp.push(sel);
+  try{await ST.put(rec)}catch(e){console.error(e);rec.resp.pop();alert('Não foi possível salvar. Verifique a internet e tente de novo.');$('nx').disabled=false;return}
+  quest()};
+}
+async function fim(){
+ if(!rec.fim){rec.nota=Q.filter((q,i)=>rec.resp[i]===q.x).length;rec.fim=Date.now();try{await ST.put(rec)}catch(e){console.error(e);alert('Erro ao salvar a nota. Avise o professor.')}}
+ const n=rec.nota;
+ app.innerHTML=`<div class="card"><h1>Sua nota</h1><div class="nota">${n}/10</div><p style="text-align:center">${n>=7?'Parabéns! 🎉':n>=5?'Bom trabalho! Veja os erros abaixo. 💪':'Vamos revisar juntos! Veja os erros abaixo. 📚'}</p></div>`
+ +Q.map((q,i)=>rec.resp[i]===q.x?`<div class="card ac">✅ Questão ${i+1}: correta</div>`
+  :`<div class="card er"><b>❌ Questão ${i+1}</b><div class="enun">${q.q}</div>${q.fig}<p>Sua resposta: <b>${rec.resp[i]}</b> | Resposta certa: <b>${q.x}</b></p><p>${q.rs}</p></div>`).join('')
+ +'<p>Atividade concluída. Pode fechar esta página.</p>';
+}
+// registra saídas da aba durante a prova
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&Q&&!rec.fim){rec.saidas=(rec.saidas||0)+1;ST.put(rec).catch(()=>{})}});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ===== ÁREA DO PROFESSOR ===== */
+async function painel(tu){
+ let all;try{all=await ST.all()}catch(e){return alert('Erro ao carregar as notas.')}
+ const m={};all.forEach(r=>m[r.turma+'_'+r.nome]=r);
+ const rows=TURMAS[tu].map(n=>{const r=m[tu+'_'+n];let ac='—',st='Não realizou';
+  if(r){st=r.resp.length>=10?'Concluída':`Em andamento (${r.resp.length}/10)`;if(r.resp.length>=10)ac=montar(r.seed).filter((q,i)=>r.resp[i]===q.x).length}
+  return{n,ac,st,sa:r?r.saidas||0:'',r}});
+ const ok=rows.filter(x=>x.st=='Concluída'),md=ok.length?(ok.reduce((s,x)=>s+x.ac,0)/ok.length).toFixed(1):'—';
+ app.innerHTML=`<div class="card"><h2>📊 Relatório de notas</h2>
+ <select id="tp">${Object.keys(TURMAS).map(t=>`<option value="${t}" ${t==tu?'selected':''}>${tn(t)}</option>`).join('')}</select>
+ <p>Média: <b>${md}</b> | Concluíram: <b>${ok.length}/${rows.length}</b></p>
+ <table><tr><th>Aluno</th><th>Nota</th><th>Situação</th><th>Saídas da aba</th><th></th></tr>
+ ${rows.map((x,i)=>`<tr><td>${x.n}</td><td><b>${x.ac}</b></td><td>${x.st}</td><td>${x.sa}</td><td>${x.r?`<button class="sm" data-i="${i}">Liberar</button>`:''}</td></tr>`).join('')}</table>
+ <button class="sm" id="cv">⬇️ Baixar CSV</button><button class="sm" id="vl">Sair</button></div>`;
+ $('tp').onchange=()=>painel($('tp').value);
+ $('vl').onclick=()=>{rec=Q=null;login()};
+ app.querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{const x=rows[b.dataset.i];
+  if(confirm(`Liberar novo acesso para ${x.n}? A nota atual será apagada.`)){await ST.del(tu+'_'+x.n);painel(tu)}});
+ $('cv').onclick=()=>{const t='Aluno;Nota;Situação;Saídas da aba\n'+rows.map(x=>[x.n,x.ac,x.st,x.sa].join(';')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='notas_'+tu+'.csv';a.click()};
+}
+login();
+</script>
+</body>
+</html>
