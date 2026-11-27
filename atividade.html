@@ -27,15 +27,17 @@ button{cursor:pointer;font-weight:700}
 .er{border-left:10px solid #c1121f}.ac{border-left:10px solid #2a9d8f}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #cfe0f5;text-align:left}
 .sm{width:auto;padding:6px 10px;font-size:13px;margin:4px 4px 4px 0}
+.tx{width:100%;padding:12px;margin:6px 0;border:2px solid #1d3557;border-radius:10px;font:inherit;-webkit-user-select:text;user-select:text}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body>
 <main id="app"></main>
 <script>
 /* ===== CONFIGURAÇÃO ===== */
-const SENHA='professor123'; // TROQUE esta senha da área do professor
+const SENHA='professor123'; // usada só se o Firebase não estiver ativo (modo local); com Firebase o professor entra com e-mail e senha
 const COL='atividade_regra_de_tres'; // coleção do Firestore onde ficam as notas
 const TURMAS={
 "7A":["Ana Vitória","Anne Caroline","Anny Beatriz","Caio Almeida","Ellen Lavigne","Fernando Juan","Francisco Davi","Geovana Cruz","Isis Vitória","Israel Elias","Jhonatas Mouta","João Lucas","Lara Xavier","Luana Moura","Maria Clara","Maria Grazyelle","Maria Heloyse","Maria Isabelly","Maria Julia","Maria Mickaelly","Moisés Cardoso","Nadson Luís","Nicolas Ravi","Pedro Lucas","Pedro Ykaro","Phillip Denyel","Ruan Keven","Samuel Lucas","Sophia Andriele","Sophia Pereira"],
@@ -143,7 +145,12 @@ function login(){
  $('tu').onchange=()=>{const t=$('tu').value;$('nm').innerHTML='<option value="">Escolha seu nome</option>'+(TURMAS[t]||[]).map(n=>`<option>${n}</option>`).join('');$('nm').disabled=!t;$('bi').disabled=true};
  $('nm').onchange=()=>$('bi').disabled=!$('nm').value;
  $('bi').onclick=iniciar;
- $('pr').onclick=()=>{if(prompt('Senha do professor:')===SENHA)painel('7A')};
+ $('pr').onclick=()=>{
+  if(!db){if(prompt('Senha do professor:')===SENHA)painel('7A');return}
+  app.innerHTML=`<div class="card"><h2>Área do professor</h2><input class="tx" id="em" type="email" placeholder="E-mail"><input class="tx" id="sn" type="password" placeholder="Senha"><button class="go" id="lg">Entrar</button><button class="sm" id="cn">Voltar</button><div id="ms"></div></div>`;
+  $('cn').onclick=login;
+  $('lg').onclick=async()=>{try{await firebase.auth().signInWithEmailAndPassword($('em').value.trim(),$('sn').value);painel('7A')}catch(e){console.error(e);$('ms').textContent='E-mail ou senha inválidos.'}};
+ };
 }
 async function iniciar(){
  const turma=$('tu').value,nome=$('nm').value;
@@ -151,10 +158,10 @@ async function iniciar(){
  const novo={turma,nome,seed:crypto.getRandomValues(new Uint32Array(1))[0],ini:Date.now(),resp:[],saidas:0,fim:null,nota:null};
  try{rec=(await ST.claim(turma+'_'+nome,novo))||novo}
  catch(e){console.error(e);$('ms').textContent='Sem conexão com o servidor. Tente de novo em instantes.';$('bi').disabled=false;$('bi').textContent='Começar atividade';return}
- if(rec.fim)return jaFez();
- Q=montar(rec.seed);quest();
+ Q=montar(rec.seed);
+ if(rec.fim)return fim(true);
+ quest();
 }
-function jaFez(){app.innerHTML=`<div class="card"><h1>Atividade já realizada</h1><p>${rec.nome}, você já concluiu esta atividade.</p><div class="nota">${rec.nota}/10</div><p>Se houve algum problema, fale com o professor.</p></div>`}
 function quest(){
  const i=rec.resp.length;if(i>=10)return fim();
  const q=Q[i];let sel=null;
@@ -168,10 +175,10 @@ function quest(){
   try{await ST.put(rec)}catch(e){console.error(e);rec.resp.pop();alert('Não foi possível salvar. Verifique a internet e tente de novo.');$('nx').disabled=false;return}
   quest()};
 }
-async function fim(){
+async function fim(rev){
  if(!rec.fim){rec.nota=Q.filter((q,i)=>rec.resp[i]===q.x).length;rec.fim=Date.now();try{await ST.put(rec)}catch(e){console.error(e);alert('Erro ao salvar a nota. Avise o professor.')}}
- const n=rec.nota;
- app.innerHTML=`<div class="card"><h1>Sua nota</h1><div class="nota">${n}/10</div><p style="text-align:center">${n>=7?'Parabéns! 🎉':n>=5?'Bom trabalho! Veja os erros abaixo. 💪':'Vamos revisar juntos! Veja os erros abaixo. 📚'}</p></div>`
+ const n=Q.filter((q,i)=>rec.resp[i]===q.x).length;
+ app.innerHTML=`<div class="card"><h1>Sua nota</h1>${rev?'<p>Você já fez esta atividade. Estas são as suas respostas.</p>':''}<div class="nota">${n}/10</div><p style="text-align:center">${n>=7?'Parabéns! 🎉':n>=5?'Bom trabalho! Veja os erros abaixo. 💪':'Vamos revisar juntos! Veja os erros abaixo. 📚'}</p></div>`
  +Q.map((q,i)=>rec.resp[i]===q.x?`<div class="card ac">✅ Questão ${i+1}: correta</div>`
   :`<div class="card er"><b>❌ Questão ${i+1}</b><div class="enun">${q.q}</div>${q.fig}<p>Sua resposta: <b>${rec.resp[i]}</b> | Resposta certa: <b>${q.x}</b></p><p>${q.rs}</p></div>`).join('')
  +'<p>Atividade concluída. Pode fechar esta página.</p>';
@@ -195,7 +202,7 @@ async function painel(tu){
  ${rows.map((x,i)=>`<tr><td>${x.n}</td><td><b>${x.ac}</b></td><td>${x.st}</td><td>${x.sa}</td><td>${x.r?`<button class="sm" data-i="${i}">Liberar</button>`:''}</td></tr>`).join('')}</table>
  <button class="sm" id="cv">⬇️ Baixar CSV</button><button class="sm" id="vl">Sair</button></div>`;
  $('tp').onchange=()=>painel($('tp').value);
- $('vl').onclick=()=>{rec=Q=null;login()};
+ $('vl').onclick=()=>{if(db)firebase.auth().signOut();rec=Q=null;login()};
  app.querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{const x=rows[b.dataset.i];
   if(confirm(`Liberar novo acesso para ${x.n}? A nota atual será apagada.`)){await ST.del(tu+'_'+x.n);painel(tu)}});
  $('cv').onclick=()=>{const t='Aluno;Nota;Situação;Saídas da aba\n'+rows.map(x=>[x.n,x.ac,x.st,x.sa].join(';')).join('\n');
